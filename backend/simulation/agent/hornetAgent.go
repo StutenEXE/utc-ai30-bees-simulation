@@ -17,6 +17,7 @@ type HornetAgent struct {
 	birthDate time.Time
 	seenElems []*vision.SeenElem
 	killCount int
+	lifeSpan  int
 }
 
 type HornetAgentJson struct {
@@ -26,10 +27,12 @@ type HornetAgentJson struct {
 	Objective   objective          `json:"objective"`
 	SeenElems   []*vision.SeenElem `json:"seenElems"`
 	KillCount   int                `json:"killCount"`
+	LifeSpan    int                `json:"lifeSpan"`
 }
 
 func NewHornetAgent(id string, env *envpkg.Environment, syncChan chan envpkg.AgentID, s int) *HornetAgent {
 	hAgent := &HornetAgent{}
+	hAgent.lifeSpan = 5
 	hAgent.Agent = Agent{
 		iagt:       hAgent,
 		id:         envpkg.AgentID(id),
@@ -81,7 +84,6 @@ func PriorityTarget(hornet HornetAgent) bool {
 	nbHornet := 0
 	// if a hornet killed at least half of the bees, he will seek for the hive
 	if hornet.killCount >= hornet.GetBeeAgentCount()/2 {
-		fmt.Printf("[%s] has killed most bees ! : [%d]/[%d] \n", hornet.ID(), hornet.killCount, hornet.GetBeeAgentCount())
 		return true
 	}
 	for _, seen := range hornet.seenElems {
@@ -124,7 +126,6 @@ func (agt *HornetAgent) Percept() {
 			}
 			agt.pos = envpkg.NewPosition(x, y, agt.env.GetMapDimension(), agt.env.GetMapDimension())
 			agt.env.AddAgent(agt)
-			fmt.Printf("[%s] Hornet spawned at %d %d\n", agt.id, x, y)
 			agt.objective.Type = None
 		}
 	}
@@ -153,7 +154,6 @@ func (agt *HornetAgent) Deliberate() {
 			switch elem := seen.Elem.(type) {
 			case *Agent:
 				if elem.Type() == envpkg.Bee && !priority {
-					fmt.Printf("[%s] Found a close bee (%s) \n", agt.id, elem.ID())
 					distance := elem.Position().DistanceFrom(agt.Position())
 					if distance < distanceToTarget {
 						agt.objective.Type = Bee
@@ -164,7 +164,6 @@ func (agt *HornetAgent) Deliberate() {
 				}
 			case *obj.Hive:
 				if elem.TypeObject() == envpkg.Hive && priority {
-					fmt.Printf("[%s] Found a close hive (%s) \n", agt.id, elem.ID())
 					distance := elem.Position().DistanceFrom(agt.Position())
 					if distance < distanceToTarget {
 						agt.objective.Type = Hive
@@ -200,13 +199,11 @@ func (agt *HornetAgent) Act() {
 	case Bee:
 		bee := objf.TargetedElem.(*Agent)
 		if bee != nil {
-			fmt.Printf("[%s] Hornet attacking %s !\n", agt.id, bee.ID())
 			agt.gotoNextStepTowards(bee.Position().Copy())
 			if agt.Position().Near(bee.pos.Copy(), 1) {
 				bee.Kill()
 				agt.killCount++
 				agt.objective.Type = None
-				fmt.Printf("[%s] killed %s !!!, Has %d kill(s) \n", agt.id, bee.ID(), agt.killCount)
 			}
 		}
 
@@ -216,11 +213,9 @@ func (agt *HornetAgent) Act() {
 				if hive.IsAlive() {
 					hive.Die()
 				} else {
-					fmt.Printf("Hive is already killed \n !")
 				}
 			}
 		} else {
-			fmt.Printf("Hornet [%s] going to kill hive %v\n", agt.id, objf.TargetedElem.(envpkg.IObject).ID())
 			agt.gotoNextStepTowards(objf.Position.Copy())
 		}
 	}
@@ -238,5 +233,11 @@ func (agt *HornetAgent) ToJsonObj() interface{} {
 		Objective:   agt.objective,
 		SeenElems:   agt.seenElems,
 		KillCount:   agt.killCount,
+		LifeSpan:    agt.lifeSpan,
 	}
+}
+
+func (agt *HornetAgent) Attack() {
+	agt.lifeSpan--
+	fmt.Printf("\n\n\n[%s] Hornet has %d life left\n\n\n", agt.id, agt.lifeSpan)
 }

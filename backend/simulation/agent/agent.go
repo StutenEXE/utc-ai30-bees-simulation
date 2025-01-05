@@ -17,6 +17,7 @@ const (
 	Hive         objectiveType = "hive"
 	Bee          objectiveType = "bee"
 	ProduceHoney objectiveType = "produceHoney"
+	Attack       objectiveType = "attack"
 )
 
 // BeeAgent structure to be marshalled in json

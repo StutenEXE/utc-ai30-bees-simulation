@@ -56,6 +56,7 @@ func NewBeeAgent(id string, env *envpkg.Environment, syncChan chan envpkg.AgentI
 		alive:      true,
 		objective:  objective{Position: nil, Type: None},
 	}
+	beeAgent.objective.Type = None
 	beeAgent.hive = hive
 	beeAgent.birthDate = dob
 	beeAgent.maxNectar = maxnectar
@@ -64,6 +65,20 @@ func NewBeeAgent(id string, env *envpkg.Environment, syncChan chan envpkg.AgentI
 	beeAgent.availablePositions = []envpkg.Position{}
 	beeAgent.seenElems = []*vision.SeenElem{}
 	beeAgent.pos = hive.Position().Copy()
+	if job != Worker {
+		xFactor := rand.Intn(2)
+		yFactor := rand.Intn(2)
+		if xFactor == 0 {
+			beeAgent.goWest()
+		} else {
+			beeAgent.goEast()
+		}
+		if yFactor == 0 {
+			beeAgent.goNorth()
+		} else {
+			beeAgent.goSouth()
+		}
+	}
 	return beeAgent
 }
 
@@ -72,6 +87,8 @@ func (agt *BeeAgent) Percept() {
 		agt.foragerPerception()
 	} else if agt.job == Worker {
 		agt.workerPerception()
+	} else if agt.job == Guardian {
+		agt.guardianPerception()
 	}
 }
 
@@ -80,6 +97,8 @@ func (agt *BeeAgent) Deliberate() {
 		agt.foragerDeliberation()
 	} else if agt.job == Worker {
 		agt.workerDeliberation()
+	} else if agt.job == Guardian {
+		agt.guardianDeliberation()
 	}
 }
 
@@ -88,6 +107,8 @@ func (agt *BeeAgent) Act() {
 		agt.foragerAction()
 	} else if agt.job == Worker {
 		agt.workerAction()
+	} else if agt.job == Guardian {
+		agt.guardianAction()
 	}
 }
 
@@ -109,7 +130,6 @@ func (agt *BeeAgent) foragerDeliberation() {
 		decision := rand.Intn(101)
 		chancesToGoToHive := agt.nectar / agt.maxNectar * 100
 		if decision < chancesToGoToHive {
-			fmt.Printf("[%s] Nectar full, going back to the hive\n", agt.id)
 			agt.objective.TargetedElem = agt.hive
 			agt.objective.Position = agt.hive.Position().Copy()
 			agt.objective.Type = Hive
@@ -122,26 +142,22 @@ func (agt *BeeAgent) foragerDeliberation() {
 		if seen.Elem != nil {
 			switch elem := (seen.Elem).(type) {
 			case *HornetAgent:
-				fmt.Printf("[%s] Close to hornet %v\n", agt.id, elem.ID())
 				closestHornet = elem
 			case *obj.Flower:
 				if !hasAlreadySeenCloserFlower {
 					if elem.GetNectar() != 0 {
 						if goesToHive {
 							if agt.latestFlowerSeen == nil {
-								fmt.Printf("[%s] Flower seen, preparing to tell hive !\n", agt.id)
 								agt.latestFlowerSeen = elem
 							}
 							return
 						} else {
-							fmt.Printf("[%s] %v seen, going to it !\n", agt.id, elem.ID())
 							agt.objective.TargetedElem = elem
 							agt.objective.Position = elem.Position().Copy()
 							agt.objective.Type = Flower
 							hasAlreadySeenCloserFlower = true
 						}
 					} else {
-						fmt.Printf("[%s] %v seen with no nectar, ignoring it !\n", agt.id, elem.ID())
 					}
 				}
 				//default:
@@ -154,7 +170,6 @@ func (agt *BeeAgent) foragerDeliberation() {
 	}
 	// Fleeing from the hornet
 	if closestHornet != nil {
-		fmt.Printf("[%s] Hornet seen, fleeing in opposite direction\n", agt.id)
 		agt.objective.Position = agt.pos.GetSymmetricOfPoint(*closestHornet.pos.Copy())
 		agt.objective.Type = Position
 		if agt.objective.Position.X < 0 {
@@ -181,18 +196,15 @@ func (agt *BeeAgent) foragerAction() {
 		case Position:
 			if agt.pos.Equal(objf.Position) {
 				agt.objective.Type = None
-				fmt.Printf("[%s] Objectif reached %v\n", agt.id, objf.Position)
 			} else {
 				if _, ok := agt.env.GetAt(objf.Position.X, objf.Position.Y).(envpkg.IAgent); ok {
 					// In some cases, the agent wants to go to a position where there is already an agent
 					agt.objective.Type = None
-					fmt.Printf("[%s] Agent at desired position, go wonder \n", agt.id)
 				} else {
 					agt.gotoNextStepTowards(objf.Position.Copy())
 					if agt.pos.Equal(objf.Position) {
 						agt.objective.Type = None
 					}
-					fmt.Printf("[%s] Go next position : %v \n", agt.id, objf.Position)
 				}
 			}
 		case Flower:
@@ -244,34 +256,22 @@ func (agt *BeeAgent) workerPerception() {
 }
 
 func (agt *BeeAgent) workerDeliberation() {
-	fmt.Printf("[%s] Worker bee deliberating...\n", agt.id)
 	var closestHornet *HornetAgent = nil
-	fmt.Printf("[%s] Hornet ? %v\n", agt.id, closestHornet)
-	fmt.Printf("[%s] seen elems : %v\n", agt.id, agt.seenElems)
 	for _, seen := range agt.seenElems {
 		if seen.Elem != nil {
 			switch elem := (seen.Elem).(type) {
 			case *HornetAgent:
 				closestHornet = elem
 			case *obj.Hive:
-				fmt.Printf("[%s] Hive seen : %v\n", agt.id, elem)
 
 				beehivepos := agt.hive.GetPosition()
 				hiveseenpos := elem.GetPosition()
 
-				fmt.Printf("[%s] Hive seen (position) : %v\n", agt.id, hiveseenpos)
-				fmt.Printf("[%s] agt.hive (position) : %v\n", agt.id, beehivepos)
-
 				// check if bee is home
 				if hiveseenpos.Equal(&beehivepos) {
-					fmt.Println("equal true")
-					fmt.Printf("[%s] I work from home ! %v\n", agt.id, beehivepos)
-
 					// check hive nectar quantity
 					qNectarHive := agt.hive.GetQNectar()
-					fmt.Printf("[%s] qNectar : %d\n", agt.id, qNectarHive)
 					if qNectarHive >= 4 {
-						fmt.Printf("[%s] Objective set to ProduceHoney\n", agt.id)
 						agt.objective.Type = ProduceHoney
 					}
 				}
@@ -289,9 +289,6 @@ func (agt *BeeAgent) workerDeliberation() {
 // bee types to avoid agmenting the complexity of the structure
 // Perhaps inheriting a job component entirely could be a good idea
 func (agt *BeeAgent) workerAction() {
-	fmt.Printf("[%s] Worker bee acting...\n", agt.id)
-	objf := &agt.objective
-	fmt.Printf("[%s] Objective : %s\n", agt.id, objf.Type)
 	// TODO: move to deliberating
 	chancesToBecomeForager := rand.Intn(100)
 	if chancesToBecomeForager == 0 {
@@ -315,7 +312,6 @@ func (agt *BeeAgent) workerAction() {
 		if agt.objective.Type != None {
 			switch typeObj := objf.Type; typeObj {
 			case ProduceHoney:
-				fmt.Printf("[%s] Producing honey in hive : %v\n", agt.id, agt.hive)
 				if agt.hive.GetQNectar() > 4 {
 					agt.hive.GetNectar(4)
 					agt.hive.StoreHoney(1)
@@ -328,6 +324,71 @@ func (agt *BeeAgent) workerAction() {
 		// 100mg nectar -> 25mg miel
 		// 4mg nectar -> 1mg miel
 		// 1 abeille 4mg nectar par tour
+	}
+}
+
+func (agt *BeeAgent) guardianPerception() {
+	agt.visionFunc = vision.ExplorerBeeVision
+	agt.seenElems = agt.see()
+}
+
+func (agt *BeeAgent) guardianDeliberation() {
+
+	currentPriority := 0
+	for _, seen := range agt.seenElems {
+		if seen.Elem != nil {
+			switch elem := (seen.Elem).(type) {
+			case *HornetAgent:
+				fmt.Printf("[%s] Guardian Hornet seen, going to attack !\n", agt.id)
+				agt.objective.Position = agt.pos.GetSymmetricOfPoint(*elem.pos.Copy())
+				agt.objective.Type = Position
+				// If bee near hornet, attack
+				if currentPriority == 1 {
+					agt.objective.TargetedElem = elem
+					agt.objective.Type = Attack
+					return
+				}
+				currentPriority = 2
+			case *envpkg.IAgent:
+				//follow him if not hornet seen
+				agt.objective.Position = (*elem).Position().Copy()
+				agt.objective.Type = Position
+				currentPriority = 1
+				fmt.Printf("[%s] Guardian seen, going to follow !\n", agt.id)
+			}
+		}
+	}
+	if agt.objective.Type == None {
+		agt.wander()
+		fmt.Printf("[%s] Guardian Wandering\n", agt.id)
+	}
+}
+
+func (agt *BeeAgent) guardianAction() {
+	objf := &agt.objective
+	if agt.objective.Type != None {
+		switch typeObj := objf.Type; typeObj {
+		case Position:
+			// Reste serré en formation
+			if agt.pos.Near(objf.Position, 2) {
+				agt.objective.Type = None
+			} else {
+				agt.gotoNextStepTowards(objf.Position.Copy())
+				if agt.pos.Near(objf.Position, 2) {
+					agt.objective.Type = None
+				}
+				fmt.Printf("[%s] Go next position : %v \n", agt.id, objf.Position)
+			}
+		case Attack:
+			if hornet, ok := objf.TargetedElem.(*HornetAgent); ok {
+				if agt.pos.Near(hornet.pos, 1) {
+					hornet.Attack()
+					agt.objective.Type = None
+				} else {
+					agt.gotoNextStepTowards(hornet.pos.Copy())
+				}
+			}
+		}
 	}
 }
 

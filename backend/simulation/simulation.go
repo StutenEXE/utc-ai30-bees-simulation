@@ -286,16 +286,37 @@ func (simu *Simulation) AddBee() bool {
 		return false
 	}
 	simu.env.Lock()
-	defer simu.env.Unlock()
 	cost := utils.GetBeeCreationCost()
 	hive := simu.objs[0].(*obj.Hive)
 	if hive.GetHoney() < cost {
 		return false
 	}
 	hive.RetreiveHoney(cost)
+	simu.env.Unlock()
 	id := fmt.Sprintf("Bee #%d", len(simu.agts))
 	syncChan := make(chan envpkg.AgentID)
 	agt := agt.NewBeeAgent(id, simu.env, syncChan, rand.Intn(2)+1, hive, time.Now(), utils.GetMaxNectar(), agt.Worker)
+	// ajout de l'agent à l'environnement
+	simu.addBee = agt
+	return true
+}
+
+func (simu *Simulation) AddGuardian() bool {
+
+	if !simu.IsRunning() && simu.addBee != nil {
+		return false
+	}
+	simu.env.Lock()
+	cost := utils.GetBeeCreationCost()
+	hive := simu.objs[0].(*obj.Hive)
+	if hive.GetHoney() < cost {
+		return false
+	}
+	hive.RetreiveHoney(cost)
+	simu.env.Unlock()
+	id := fmt.Sprintf("Bee #%d", len(simu.agts))
+	syncChan := make(chan envpkg.AgentID)
+	agt := agt.NewBeeAgent(id, simu.env, syncChan, rand.Intn(2)+1, hive, time.Now(), utils.GetMaxNectar(), agt.Guardian)
 	// ajout de l'agent à l'environnement
 	simu.addBee = agt
 	return true

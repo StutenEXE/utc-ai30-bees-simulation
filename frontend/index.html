@@ -16,6 +16,7 @@
         <button id="stop-simulation">Stop simulation</button>
         <button id="new-simulation">New simulation</button>
         <button id="add-bee">Add bee</button>
+        <button id="add-guardian">Add Guardian Bee</button>
     </div>
     <table id="hornet-table">
         <thead>
@@ -361,6 +362,9 @@
             }
             document.getElementById('add-bee').onclick = () => {
                 ws.send('addBee');
+            }
+            document.getElementById('add-guardian').onclick = () => {
+                ws.send('addGuardian');
             }
         </script>
     </div>

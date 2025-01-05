@@ -104,6 +104,11 @@ func (server *WebSocketServer) startSimulation(w http.ResponseWriter, r *http.Re
 			if server.simulation != nil {
 				server.simulation.AddBee()
 			}
+		case "addGuardian":
+			if server.simulation != nil {
+				server.simulation.AddGuardian()
+			}
+
 		}
 	}
 }
