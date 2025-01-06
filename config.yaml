@@ -1,5 +1,5 @@
 # Server
-TPS: 20
+TPS: 5
 LogPerSecond: 50
 
 # Environment
@@ -10,6 +10,7 @@ NumberBees: 10
 BeeAgentVisionRange: 4.0
 MaxNectar: 40 # in mg -> https://wildflowermeadows.com/2024/01/how-far-do-honeybees-fly/
 BeeCreationCost: 20
+NectarPerTurn: 1
 
 # Hornets
 NumberHornets: 1

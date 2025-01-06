@@ -64,6 +64,7 @@
             PIXI.Assets.add({ alias: 'hiveEmpty', src: './res/sprites/hiveEmpty.png' });
             PIXI.Assets.add({ alias: 'hiveMid', src: './res/sprites/hive2.png' });
             PIXI.Assets.add({ alias: 'hiveFull', src: './res/sprites/hiveFull.png' });
+            PIXI.Assets.add({ alias: 'beFull', src: './res/sprites/beeFull.png' });
 
             const beeWorkerTexture = await PIXI.Assets.load('beeWorker');
             const beeGuardianTexture = await PIXI.Assets.load('beeGuardian');
@@ -76,6 +77,7 @@
             const flowerFemaleBadTexture = await PIXI.Assets.load('flowerFemaleBad');
             const flowerFemaleGoodTexture = await PIXI.Assets.load('flowerFemaleGood');
             const hornetTexture = await PIXI.Assets.load('hornet');
+            const beeFullTexture = await PIXI.Assets.load('beFull');
 
             const spritesMap = new Map(); // Map pour stocker les sprites par 
 
@@ -117,6 +119,13 @@
                             } else if (elem.nectar > 20 && sprite.texture != flowerMaleGoodTexture) {
                                 sprite.texture = flowerMaleGoodTexture;
                             }
+                        }
+                    }
+                    if(elem.id.startsWith('Bee')){
+                        if(elem.nectar > 0 && sprite.texture != beeFullTexture){
+                            sprite.texture = beeFullTexture;
+                        }else if(elem.nectar == 0 && sprite.texture != beeForagerTexture){
+                            sprite.texture = beeForagerTexture;
                         }
                     }
                     if (elem.id.startsWith('Hornet')) {

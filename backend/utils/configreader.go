@@ -112,3 +112,7 @@ func GetExName() string {
 func GetBeeCreationCost() int {
 	return getIntAttributeFromConfigFile("BeeCreationCost")
 }
+
+func GetNectarPerTurn() int {
+	return getIntAttributeFromConfigFile("NectarPerTurn")
+}

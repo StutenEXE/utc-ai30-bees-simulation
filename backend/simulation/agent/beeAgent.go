@@ -9,6 +9,7 @@ import (
 	"gitlab.utc.fr/bidauxal/ai30_valakou_martins_chartier_bidaux/backend/simulation/agent/vision"
 	envpkg "gitlab.utc.fr/bidauxal/ai30_valakou_martins_chartier_bidaux/backend/simulation/environment"
 	obj "gitlab.utc.fr/bidauxal/ai30_valakou_martins_chartier_bidaux/backend/simulation/object"
+	"gitlab.utc.fr/bidauxal/ai30_valakou_martins_chartier_bidaux/backend/utils"
 )
 
 type job int
@@ -107,7 +108,7 @@ func (agt *BeeAgent) foragerDeliberation() {
 	goesToHive := false
 	if agt.nectar > 0 {
 		decision := rand.Intn(101)
-		chancesToGoToHive := agt.nectar / agt.maxNectar * 100
+		chancesToGoToHive := agt.nectar * 100 / agt.maxNectar
 		if decision < chancesToGoToHive {
 			fmt.Printf("[%s] Nectar full, going back to the hive\n", agt.id)
 			agt.objective.TargetedElem = agt.hive
@@ -198,7 +199,7 @@ func (agt *BeeAgent) foragerAction() {
 		case Flower:
 			if flower, ok := objf.TargetedElem.(*obj.Flower); ok {
 				if agt.pos.Near(objf.Position, 1) {
-					agt.nectar += flower.RetreiveNectar(agt.maxNectar - agt.nectar)
+					agt.nectar += flower.RetreiveNectar(utils.GetNectarPerTurn())
 					agt.objective.Type = None
 					fmt.Printf("[%s] Nectar taken %v\n", agt.id, objf.TargetedElem.(envpkg.IObject).ID())
 				} else {
